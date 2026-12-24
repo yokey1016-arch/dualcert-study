@@ -1,5 +1,5 @@
-// Service Worker：全量预缓存双证备考库（兼容根目录与 GitHub Pages 子路径部署）
-const CACHE_NAME = 'dualcert-studio-offline-v2';
+// Service Worker：全量预缓存双证备考库（高项第4版 × NCP-AAI · 兼容 GitHub Pages 子路径）
+const CACHE_NAME = 'dualcert-studio-offline-v3';
 
 const PRECACHE_ASSETS = [
   './',
@@ -10,7 +10,7 @@ const PRECACHE_ASSETS = [
   './apple-touch-icon.png',
   './icon-512.png',
   './data/exams.js',
-  './data/zhongxiang.js',
+  './data/gaoxiang.js',
   './data/ncp-aai.js',
   './js/ics.js',
   './js/store.js',
