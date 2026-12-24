@@ -1,7 +1,7 @@
 {
-  "name": "双证备考台 · 中项 × NCP-AAI",
+  "name": "双证备考台 · 高项 × NCP-AAI",
   "short_name": "双证备考",
-  "description": "系统集成项目管理工程师（中项）与 NCP-AAI Agentic AI 动态备考与每日打卡平台，支持全量离线使用",
+  "description": "信息系统项目管理师（软考高项第4版）与 NCP-AAI Agentic AI 动态备考与每日打卡平台，支持全量离线使用",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
