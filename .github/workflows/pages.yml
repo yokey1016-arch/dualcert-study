@@ -28,7 +28,7 @@ jobs:
         run: |
           mkdir -p _site/data _site/js
           cp index.html styles.css sw.js manifest.webmanifest icon.svg apple-touch-icon.png icon-512.png .nojekyll _site/
-          cp data/exams.js data/zhongxiang.js data/ncp-aai.js _site/data/
+          cp data/exams.js data/gaoxiang.js data/ncp-aai.js _site/data/
           cp js/ics.js js/store.js js/scheduler.js js/app.js _site/js/
 
       - name: Setup Pages
