@@ -1,0 +1,44 @@
+name: Deploy DualCert Studio to GitHub Pages
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Assemble clean PWA bundle
+        run: |
+          mkdir -p _site/data _site/js
+          cp index.html styles.css sw.js manifest.webmanifest icon.svg apple-touch-icon.png icon-512.png .nojekyll _site/
+          cp data/exams.js data/zhongxiang.js data/ncp-aai.js _site/data/
+          cp js/ics.js js/store.js js/scheduler.js js/app.js _site/js/
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "_site"
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
