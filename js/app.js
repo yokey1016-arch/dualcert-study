@@ -6,7 +6,7 @@
 
   const ui = {
     activeTab: 'today', // 'today' | 'roadmap' | 'review' | 'reminders'
-    roadmapExam: 'zhongxiang',
+    roadmapExam: 'gaoxiang',
     roadmapFilter: 'all', // 'all' | 'todo' | 'done' | 'fuzzy'
     roadmapSearch: '',
     expandedAnswers: {}, // `${examId}:${day}` -> bool
@@ -15,7 +15,7 @@
     calMonth: new Date().getMonth(),
     calSelectedDate: Store.getTodayStr(),
     timers: {
-      zhongxiang: { running: false, seconds: 0, intervalId: null },
+      gaoxiang: { running: false, seconds: 0, intervalId: null },
       ncpAai: { running: false, seconds: 0, intervalId: null }
     }
   };
@@ -112,7 +112,7 @@
           critical: true,
           text: isNcp
             ? `【约考提醒】已进入 NCP-AAI 建议约考窗口（距截止建议日 ${left} 天），请尽快登录 Certiverse 锁定考位！`
-            : `【报名已开启】软考中项预计已进入报名期（距截止还剩约 ${left} 天），请立即查看本省软考办通知并完成报名缴费！`
+            : `【报名已开启 · 一年仅一考】软考高项预计已进入报名期（距截止还剩约 ${left} 天），请立即查看本省软考办通知并完成三科报名缴费！`
         },
         toExam
       };
@@ -130,7 +130,7 @@
           critical: false,
           text: isNcp
             ? `【约考临近】距离 NCP-AAI 建议约考日还有 ${toRegStart} 天（${sch.regStart}），可提前注册 Certiverse 账号。`
-            : `【报名临近】距离软考中项预计报名窗口仅剩 ${toRegStart} 天（${sch.regStart}），请提前准备好实名认证与白底证件照！`
+            : `【报名临近 · 一年仅一考】距离软考高项预计报名窗口仅剩 ${toRegStart} 天（${sch.regStart}），错过需等明年，请提前准备好实名认证与白底证件照！`
         },
         toExam
       };
@@ -152,7 +152,7 @@
 
   function renderUrgentBanner() {
     const slot = document.getElementById('urgent-banner-slot');
-    const alerts = [getRegistrationStatus('zhongxiang').urgent, getRegistrationStatus('ncpAai').urgent].filter(Boolean);
+    const alerts = [getRegistrationStatus('gaoxiang').urgent, getRegistrationStatus('ncpAai').urgent].filter(Boolean);
     if (alerts.length === 0) {
       slot.innerHTML = '';
       return;
@@ -171,7 +171,7 @@
   function renderCountdownStrip(projection) {
     const stats = Store.getStats();
     const cards = [
-      { id: 'zhongxiang', cls: 'exam-zx', tagCls: 'zx', done: stats.zxDone, total: stats.zxTotal },
+      { id: 'gaoxiang', cls: 'exam-zx', tagCls: 'zx', done: stats.gxDone, total: stats.gxTotal },
       { id: 'ncpAai', cls: 'exam-ncp', tagCls: 'ncp', done: stats.ncpDone, total: stats.ncpTotal }
     ];
 
@@ -238,7 +238,7 @@
       { label: '150m 冲刺', value: 150, active: !isAuto && b.activeMinutes === 150 }
     ];
 
-    const zxProj = projection.summary.zhongxiang;
+    const gxProj = projection.summary.gaoxiang;
     const ncpProj = projection.summary.ncpAai;
 
     return `
@@ -282,7 +282,7 @@
           <span>📋 ${escapeHtml(todayPlan.summary)}</span>
           <div class="projection-pills">
             <span class="proj-pill ${ncpProj.health}">NCP-AAI 预计 ${escapeHtml(ncpProj.finishDate.slice(5))} 完结</span>
-            <span class="proj-pill ${zxProj.health}">中项 预计 ${escapeHtml(zxProj.finishDate.slice(5))} 完结</span>
+            <span class="proj-pill ${gxProj.health}">高项 预计 ${escapeHtml(gxProj.finishDate.slice(5))} 完结</span>
           </div>
         </div>
       </section>
@@ -295,8 +295,8 @@
     const activeDay = Store.getActiveDay(examId);
     const item = plan.find((p) => p.day === activeDay) || plan[0];
     const rec = Store.getRecord(examId, item.day);
-    const cls = examId === 'zhongxiang' ? 'exam-zx' : 'exam-ncp';
-    const tagCls = examId === 'zhongxiang' ? 'zx' : 'ncp';
+    const cls = examId === 'gaoxiang' ? 'exam-zx' : 'exam-ncp';
+    const tagCls = examId === 'gaoxiang' ? 'zx' : 'ncp';
     const ansKey = `${examId}:${item.day}`;
     const showAns = Boolean(ui.expandedAnswers[ansKey]);
     const timer = ui.timers[examId];
@@ -485,7 +485,7 @@
     const filter = state.activeExamFilter;
     const todayPlan = Scheduler.buildTodayPlan(state, Store);
     const projection = Scheduler.projectSchedule(state, Store);
-    const examsToShow = filter === 'both' ? ['zhongxiang', 'ncpAai'] : [filter];
+    const examsToShow = filter === 'both' ? ['gaoxiang', 'ncpAai'] : [filter];
 
     return `
       ${renderCountdownStrip(projection)}
@@ -503,7 +503,7 @@
         </div>
         <div class="segmented" role="tablist" aria-label="视图筛选">
           <button class="seg-btn ${filter === 'both' ? 'active' : ''}" data-exam-filter="both">双考并行</button>
-          <button class="seg-btn ${filter === 'zhongxiang' ? 'active' : ''}" data-exam-filter="zhongxiang">仅看中项</button>
+          <button class="seg-btn ${filter === 'gaoxiang' ? 'active' : ''}" data-exam-filter="gaoxiang">仅看高项</button>
           <button class="seg-btn ${filter === 'ncpAai' ? 'active' : ''}" data-exam-filter="ncpAai">仅看 NCP-AAI</button>
         </div>
       </section>
@@ -552,8 +552,8 @@
       <div class="toolbar-card">
         <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
           <div class="segmented">
-            <button class="seg-btn ${examId === 'zhongxiang' ? 'active' : ''}" data-roadmap-exam="zhongxiang">
-              软考中项（45天）
+            <button class="seg-btn ${examId === 'gaoxiang' ? 'active' : ''}" data-roadmap-exam="gaoxiang">
+              软考高项（55天）
             </button>
             <button class="seg-btn ${examId === 'ncpAai' ? 'active' : ''}" data-roadmap-exam="ncpAai">
               NCP-AAI（42天）
@@ -575,7 +575,7 @@
             id="roadmap-search-input"
             class="search-input"
             type="search"
-            placeholder="搜索考点，如 挣值 / 配置库 / MCP / NIM..."
+            placeholder="搜索考点，如 论文 / 运筹学 / 绩效域 / 挣值 / MCP / NIM..."
             value="${escapeHtml(ui.roadmapSearch)}"
           />
         </div>
@@ -643,7 +643,7 @@
     for (let day = 1; day <= daysInMonth; day++) {
       const dateStr = `${y}-${String(m + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
       const log = logs[dateStr];
-      const hasZx = log && log.zhongxiang && log.zhongxiang.length > 0;
+      const hasGx = log && log.gaoxiang && log.gaoxiang.length > 0;
       const hasNcp = log && log.ncpAai && log.ncpAai.length > 0;
       const isToday = dateStr === today;
       const isSel = dateStr === ui.calSelectedDate;
@@ -651,7 +651,7 @@
         <button class="cal-cell ${isToday ? 'today' : ''} ${isSel ? 'selected' : ''}" data-cal-select="${dateStr}">
           <span>${day}</span>
           <span class="cal-dots">
-            ${hasZx ? '<span class="cal-dot zx" title="中项已打卡"></span>' : ''}
+            ${hasGx ? '<span class="cal-dot zx" title="高项已打卡"></span>' : ''}
             ${hasNcp ? '<span class="cal-dot ncp" title="NCP-AAI已打卡"></span>' : ''}
           </span>
         </button>
@@ -660,12 +660,12 @@
 
     const selLog = logs[ui.calSelectedDate];
     let detailHtml = `<strong>${escapeHtml(ui.calSelectedDate)}</strong> · 当日暂无打卡记录`;
-    if (selLog && ((selLog.zhongxiang?.length || 0) > 0 || (selLog.ncpAai?.length || 0) > 0)) {
+    if (selLog && ((selLog.gaoxiang?.length || 0) > 0 || (selLog.ncpAai?.length || 0) > 0)) {
       const lines = [];
-      for (const d of (selLog.zhongxiang || [])) {
-        const p = Store.getPlan('zhongxiang').find((x) => x.day === d);
-        const r = Store.getRecord('zhongxiang', d);
-        lines.push(`<div><span class="exam-tag zx">中项 Day ${d}</span> ${escapeHtml(p?.title || '')}${r.note ? `<div style="margin-top:4px;color:var(--text-muted);">复盘：${escapeHtml(r.note)}</div>` : ''}</div>`);
+      for (const d of (selLog.gaoxiang || [])) {
+        const p = Store.getPlan('gaoxiang').find((x) => x.day === d);
+        const r = Store.getRecord('gaoxiang', d);
+        lines.push(`<div><span class="exam-tag zx">高项 Day ${d}</span> ${escapeHtml(p?.title || '')}${r.note ? `<div style="margin-top:4px;color:var(--text-muted);">复盘：${escapeHtml(r.note)}</div>` : ''}</div>`);
       }
       for (const d of (selLog.ncpAai || [])) {
         const p = Store.getPlan('ncpAai').find((x) => x.day === d);
@@ -693,7 +693,7 @@
         </div>
         <div class="calendar-grid">${cells}</div>
         <div style="display:flex;gap:14px;margin-top:12px;font-size:12px;color:var(--text-muted);">
-          <span style="display:inline-flex;align-items:center;gap:5px;"><span class="cal-dot zx"></span>软考中项已打卡</span>
+          <span style="display:inline-flex;align-items:center;gap:5px;"><span class="cal-dot zx"></span>软考高项已打卡</span>
           <span style="display:inline-flex;align-items:center;gap:5px;"><span class="cal-dot ncp"></span>NCP-AAI 已打卡</span>
         </div>
         <div class="cal-detail">${detailHtml}</div>
@@ -703,7 +703,7 @@
 
   function renderReviewView() {
     const stats = Store.getStats();
-    const totalDays = stats.zxTotal + stats.ncpTotal;
+    const totalDays = stats.gxTotal + stats.ncpTotal;
     const totalPct = Math.round((stats.totalCheckIns / totalDays) * 100);
     const hours = (stats.totalMinutes / 60).toFixed(1);
 
@@ -717,7 +717,7 @@
         <div class="kpi-card">
           <div class="kpi-label">双考总完成度</div>
           <div class="kpi-value">${totalPct}%</div>
-          <div class="kpi-sub">中项 ${stats.zxDone}/${stats.zxTotal} · NCP ${stats.ncpDone}/${stats.ncpTotal}</div>
+          <div class="kpi-sub">高项 ${stats.gxDone}/${stats.gxTotal} · NCP ${stats.ncpDone}/${stats.ncpTotal}</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label">累计专注学习</div>
@@ -746,7 +746,7 @@
                   <div class="weak-card">
                     <div>
                       <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">
-                        <span class="exam-tag ${examId === 'zhongxiang' ? 'zx' : 'ncp'}">${EXAMS[examId].shortName} Day ${item.day}</span>
+                        <span class="exam-tag ${examId === 'gaoxiang' ? 'zx' : 'ncp'}">${EXAMS[examId].shortName} Day ${item.day}</span>
                         <strong style="font-size:13.5px;">${escapeHtml(item.title)}</strong>
                       </div>
                       <div style="font-size:12px;color:var(--text-secondary);">${escapeHtml(record.note || item.module)}</div>
@@ -763,7 +763,7 @@
 
   function renderRemindersView() {
     const state = Store.getState();
-    const exams = ['zhongxiang', 'ncpAai'];
+    const exams = ['gaoxiang', 'ncpAai'];
 
     return `
       <div class="toolbar-card">
@@ -783,7 +783,7 @@
         ${exams.map((id) => {
           const cfg = EXAMS[id];
           const sch = state.schedules[id];
-          const tagCls = id === 'zhongxiang' ? 'zx' : 'ncp';
+          const tagCls = id === 'gaoxiang' ? 'zx' : 'ncp';
           return `
             <article class="panel-card">
               <div class="panel-head">
@@ -805,11 +805,11 @@
                   </select>
                 </div>
                 <div class="form-field">
-                  <label>${id === 'zhongxiang' ? '报名开启日期（可改本省时间）' : '建议约考提醒日'}</label>
+                  <label>${id === 'gaoxiang' ? '报名开启日期（可改本省时间）' : '建议约考提醒日'}</label>
                   <input class="form-input" type="date" value="${escapeHtml(sch.regStart)}" data-schedule-field="${id}:regStart" />
                 </div>
                 <div class="form-field">
-                  <label>${id === 'zhongxiang' ? '报名截止日期' : '建议约考截止日'}</label>
+                  <label>${id === 'gaoxiang' ? '报名截止日期' : '建议约考截止日'}</label>
                   <input class="form-input" type="date" value="${escapeHtml(sch.regEnd)}" data-schedule-field="${id}:regEnd" />
                 </div>
                 <div class="form-field full">
@@ -821,7 +821,7 @@
               <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:10px 12px;border-radius:10px;background:var(--surface-subtle);border:1px solid var(--border);margin-bottom:14px;">
                 <label style="display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;cursor:pointer;">
                   <input type="checkbox" ${sch.registered ? 'checked' : ''} data-toggle-registered="${id}" />
-                  <span>${id === 'zhongxiang' ? '我已完成网上报名与缴费' : '我已在 Certiverse 预约锁定考位'}</span>
+                  <span>${id === 'gaoxiang' ? '我已完成网上报名与三科缴费' : '我已在 Certiverse 预约锁定考位'}</span>
                 </label>
                 <a class="secondary-btn" href="${cfg.registrationUrl}" target="_blank" rel="noopener noreferrer" style="padding:5px 10px;font-size:12px;">
                   打开官方报名入口 ↗
@@ -954,10 +954,10 @@
     Notification.requestPermission().then((perm) => {
       if (perm === 'granted') {
         Store.getState().notificationsEnabled = true;
-        const zx = getRegistrationStatus('zhongxiang');
+        const gx = getRegistrationStatus('gaoxiang');
         const ncp = getRegistrationStatus('ncpAai');
         new Notification('双证备考台 · 提醒已开启', {
-          body: `中项距考试 ${zx.toExam} 天（${zx.pillText}）｜NCP-AAI 距考试 ${ncp.toExam} 天（${ncp.pillText}）`
+          body: `高项距考试 ${gx.toExam} 天（${gx.pillText}）｜NCP-AAI 距考试 ${ncp.toExam} 天（${ncp.pillText}）`
         });
         showToast('桌面通知已开启');
         render();
