@@ -1,6 +1,6 @@
 # 双证备考台 · DualCert Studio（Web + iOS PWA + 原生 SwiftUI iOS App）
 
-专为同时备考 **系统集成项目管理工程师（软考中项 · 第3版）** 与 **NVIDIA NCP-AAI · Agentic AI** 打造的动态备考与打卡平台。不推课程，只聚焦：**报名/考试时间提醒**、**按实际空闲时间灵活排程**、**今天学什么**、**今天怎么学**、**随堂自检与打卡**。
+专为同时备考 **信息系统项目管理师（软考高项 · 第4版 · 三科）** 与 **NVIDIA NCP-AAI · Agentic AI** 打造的动态备考与打卡平台。不推课程，只聚焦：**报名/考试时间提醒**、**按实际空闲时间灵活排程**、**今天学什么**、**今天怎么学**、**随堂自检与打卡**。
 
 ## 1. 网页端 & iPhone 立即安装使用（iOS PWA）
 ```bash
@@ -11,7 +11,7 @@ node server.mjs
 
 ## 2. 原生 SwiftUI iOS App（`ios/DualCertApp`）
 - 完整 iOS 17+ SwiftUI 工程位于 `ios/DualCertApp/DualCertApp.xcodeproj`，包含：
-  - 共享全量 45 天中项 + 42 天 NCP-AAI 精学库（`Resources/curriculum.json`）
+  - 共享全量 55 天高项（含第4版24章 + 运筹学 + 论文通关）+ 42 天 NCP-AAI 精学库（`Resources/curriculum.json`）
   - 同源动态时间微调与计划重排引擎（`AdaptiveScheduler.swift`）
   - iOS 系统级锁屏本地推送提醒（`UNUserNotificationCenter`，涵盖报名开启/截止预警、考试倒计时、每日固定打卡提醒）
   - 与网页端互通的 JSON 备份导出/恢复
