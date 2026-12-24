@@ -1,6 +1,7 @@
-// 本地持久化状态管理（localStorage + JSON 导入导出）
+// 本地持久化状态管理（localStorage + JSON 导入导出 + 平滑兼容旧版数据迁移）
 window.StudyStore = (function () {
-  const STORAGE_KEY = 'dualcert_studio_state_v1';
+  const STORAGE_KEY = 'dualcert_studio_state_v2';
+  const LEGACY_KEY = 'dualcert_studio_state_v1';
 
   function getTodayStr() {
     const now = new Date();
@@ -12,51 +13,96 @@ window.StudyStore = (function () {
 
   function createDefaultState() {
     return {
-      version: 1,
+      version: 2,
       theme: 'light',
-      activeExamFilter: 'both', // 'both' | 'zhongxiang' | 'ncpAai'
+      activeExamFilter: 'both', // 'both' | 'gaoxiang' | 'ncpAai'
       schedules: {
-        zhongxiang: JSON.parse(JSON.stringify(window.EXAM_CONFIG.zhongxiang.defaultSchedule)),
+        gaoxiang: JSON.parse(JSON.stringify(window.EXAM_CONFIG.gaoxiang.defaultSchedule)),
         ncpAai: JSON.parse(JSON.stringify(window.EXAM_CONFIG.ncpAai.defaultSchedule))
       },
-      // 当前各科正在查看的天数（留空则自动指向今日待学/今日刚打卡的那一天）
       selectedDay: {
-        zhongxiang: null,
+        gaoxiang: null,
         ncpAai: null
       },
-      // 每日学习进度与打卡记录
-      // key: `${examId}:${day}` -> { checkedIn, checkedInDate, checkedInAt, mastery, note, stepsDone: [bool], studyMinutes }
       progress: {},
-      // 打卡历史日志，按日历日期汇总
-      // key: 'YYYY-MM-DD' -> { zhongxiang: [dayNum], ncpAai: [dayNum], minutes: number }
       dailyLogs: {},
-      // 实际可用时间与灵活排程偏好（未手动修改时使用系统智能默认推荐时长）
       timePrefs: {
         useCustomDefault: false,
-        weekdayDefault: 70,
-        weekendDefault: 110,
-        dailyOverrides: {} // 'YYYY-MM-DD' -> number (minutes)
+        weekdayDefault: 75,
+        weekendDefault: 120,
+        dailyOverrides: {}
       },
       notificationsEnabled: false
+    };
+  }
+
+  function migrateFromLegacy(legacy) {
+    const def = createDefaultState();
+    const migratedProgress = {};
+    // 保留用户的 NCP-AAI 学习记录与偏好设置，软考全新切换到高项第4版 55 天计划
+    Object.entries(legacy.progress || {}).forEach(([k, v]) => {
+      if (k.startsWith('ncpAai:')) migratedProgress[k] = v;
+    });
+    const migratedLogs = {};
+    Object.entries(legacy.dailyLogs || {}).forEach(([dateStr, log]) => {
+      if (log && Array.isArray(log.ncpAai) && log.ncpAai.length > 0) {
+        migratedLogs[dateStr] = { gaoxiang: [], ncpAai: log.ncpAai, minutes: log.minutes || 0 };
+      }
+    });
+    return {
+      ...def,
+      theme: legacy.theme || def.theme,
+      activeExamFilter: legacy.activeExamFilter === 'zhongxiang' ? 'gaoxiang' : (legacy.activeExamFilter || 'both'),
+      schedules: {
+        gaoxiang: def.schedules.gaoxiang,
+        ncpAai: {
+          ...def.schedules.ncpAai,
+          ...(legacy.schedules?.ncpAai || {}),
+          checklist: {
+            ...def.schedules.ncpAai.checklist,
+            ...(legacy.schedules?.ncpAai?.checklist || {})
+          }
+        }
+      },
+      selectedDay: {
+        gaoxiang: null,
+        ncpAai: legacy.selectedDay?.ncpAai || null
+      },
+      progress: migratedProgress,
+      dailyLogs: migratedLogs,
+      timePrefs: {
+        ...def.timePrefs,
+        ...(legacy.timePrefs || {}),
+        dailyOverrides: { ...(legacy.timePrefs?.dailyOverrides || {}) }
+      },
+      notificationsEnabled: Boolean(legacy.notificationsEnabled)
     };
   }
 
   function load() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return createDefaultState();
+      if (!raw) {
+        const legacyRaw = localStorage.getItem(LEGACY_KEY);
+        if (legacyRaw) {
+          const migrated = migrateFromLegacy(JSON.parse(legacyRaw));
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
+          return migrated;
+        }
+        return createDefaultState();
+      }
       const parsed = JSON.parse(raw);
       const def = createDefaultState();
       return {
         ...def,
         ...parsed,
         schedules: {
-          zhongxiang: {
-            ...def.schedules.zhongxiang,
-            ...(parsed.schedules?.zhongxiang || {}),
+          gaoxiang: {
+            ...def.schedules.gaoxiang,
+            ...(parsed.schedules?.gaoxiang || {}),
             checklist: {
-              ...def.schedules.zhongxiang.checklist,
-              ...(parsed.schedules?.zhongxiang?.checklist || {})
+              ...def.schedules.gaoxiang.checklist,
+              ...(parsed.schedules?.gaoxiang?.checklist || {})
             }
           },
           ncpAai: {
@@ -99,7 +145,7 @@ window.StudyStore = (function () {
   }
 
   function getPlan(examId) {
-    return examId === 'zhongxiang' ? window.ZHONGXIANG_PLAN : window.NCP_AAI_PLAN;
+    return examId === 'gaoxiang' ? window.GAOXIANG_PLAN : window.NCP_AAI_PLAN;
   }
 
   function getRecordKey(examId, day) {
@@ -116,7 +162,7 @@ window.StudyStore = (function () {
         checkedIn: Boolean(existing.checkedIn),
         checkedInDate: existing.checkedInDate || null,
         checkedInAt: existing.checkedInAt || null,
-        mastery: existing.mastery || 'good', // 'fuzzy' | 'good' | 'solid'
+        mastery: existing.mastery || 'good',
         note: existing.note || '',
         stepsDone: Array.isArray(existing.stepsDone)
           ? existing.stepsDone
@@ -145,11 +191,6 @@ window.StudyStore = (function () {
     return state.progress[key];
   }
 
-  // 智能计算某科“今天应该学第几天”
-  // 规则：
-  // 1) 如果用户手动选了某天，优先用 selectedDay
-  // 2) 否则，如果今天已经打卡了某一天，展示今天最新打卡的那一天（让用户看到“今日已打卡”状态，也可以点下一天继续学）
-  // 3) 否则，展示第一条未打卡的天数
   function getActiveDay(examId) {
     const plan = getPlan(examId);
     const manual = state.selectedDay[examId];
@@ -192,7 +233,7 @@ window.StudyStore = (function () {
       : rec.stepsDone;
 
     const autoFilled = nextChecked && rec.studyMinutes === 0 && !extra.studyMinutes;
-    const defaultFill = extra.suggestedMinutes || (planItem ? planItem.estMinutes : 40);
+    const defaultFill = extra.suggestedMinutes || (planItem ? planItem.estMinutes : 45);
     const studyMinutes = nextChecked
       ? (rec.studyMinutes === 0
           ? (extra.studyMinutes || defaultFill)
@@ -210,10 +251,9 @@ window.StudyStore = (function () {
       autoFilledMinutes: nextChecked ? autoFilled : false
     });
 
-    // 同步维护 dailyLogs
     const logDate = nextChecked ? today : (rec.checkedInDate || today);
     if (!state.dailyLogs[logDate]) {
-      state.dailyLogs[logDate] = { zhongxiang: [], ncpAai: [], minutes: 0 };
+      state.dailyLogs[logDate] = { gaoxiang: [], ncpAai: [], minutes: 0 };
     }
     const bucket = state.dailyLogs[logDate][examId] || [];
     if (nextChecked) {
@@ -223,7 +263,6 @@ window.StudyStore = (function () {
       state.dailyLogs[logDate][examId] = bucket.filter((d) => d !== day);
     }
 
-    // 重新计算当日总学习分钟数
     recomputeDailyMinutes(logDate);
     save();
     return updated;
@@ -232,7 +271,7 @@ window.StudyStore = (function () {
   function recomputeDailyMinutes(dateStr) {
     if (!state.dailyLogs[dateStr]) return;
     let total = 0;
-    for (const examId of ['zhongxiang', 'ncpAai']) {
+    for (const examId of ['gaoxiang', 'ncpAai']) {
       const days = state.dailyLogs[dateStr][examId] || [];
       for (const d of days) {
         const r = state.progress[getRecordKey(examId, d)];
@@ -245,11 +284,12 @@ window.StudyStore = (function () {
   function addStudyMinutes(examId, day, deltaMinutes) {
     const rec = getRecord(examId, day);
     const updated = updateRecord(examId, day, {
-      studyMinutes: Math.max(0, rec.studyMinutes + deltaMinutes)
+      studyMinutes: Math.max(0, rec.studyMinutes + deltaMinutes),
+      autoFilledMinutes: false
     });
     const today = getTodayStr();
     if (!state.dailyLogs[today]) {
-      state.dailyLogs[today] = { zhongxiang: [], ncpAai: [], minutes: 0 };
+      state.dailyLogs[today] = { gaoxiang: [], ncpAai: [], minutes: 0 };
     }
     if (rec.checkedInDate) {
       recomputeDailyMinutes(rec.checkedInDate);
@@ -262,21 +302,21 @@ window.StudyStore = (function () {
 
   function getStats() {
     const today = getTodayStr();
-    const zxPlan = getPlan('zhongxiang');
+    const gxPlan = getPlan('gaoxiang');
     const ncpPlan = getPlan('ncpAai');
 
-    let zxDone = 0;
+    let gxDone = 0;
     let ncpDone = 0;
     let totalMinutes = 0;
     const weakItems = [];
 
-    for (const item of zxPlan) {
-      const r = state.progress[getRecordKey('zhongxiang', item.day)];
+    for (const item of gxPlan) {
+      const r = state.progress[getRecordKey('gaoxiang', item.day)];
       if (r) {
-        if (r.checkedIn) zxDone++;
+        if (r.checkedIn) gxDone++;
         totalMinutes += Number(r.studyMinutes || 0);
         if (r.mastery === 'fuzzy' && (r.checkedIn || r.note || r.studyMinutes > 0)) {
-          weakItems.push({ examId: 'zhongxiang', item, record: r });
+          weakItems.push({ examId: 'gaoxiang', item, record: r });
         }
       }
     }
@@ -291,19 +331,17 @@ window.StudyStore = (function () {
       }
     }
 
-    // 计算连续打卡天数（Streak）
     const activeDates = new Set();
     Object.entries(state.dailyLogs).forEach(([dateStr, log]) => {
-      if ((log.zhongxiang && log.zhongxiang.length > 0) || (log.ncpAai && log.ncpAai.length > 0)) {
+      if ((log.gaoxiang && log.gaoxiang.length > 0) || (log.ncpAai && log.ncpAai.length > 0)) {
         activeDates.add(dateStr);
       }
     });
 
     let streak = 0;
     const cursor = new Date();
-    // 如果今天还没打卡，从昨天开始算连续打卡（避免当天还没学习就显示0）
     const todayCheckedCount =
-      ((state.dailyLogs[today]?.zhongxiang?.length || 0) > 0 ? 1 : 0) +
+      ((state.dailyLogs[today]?.gaoxiang?.length || 0) > 0 ? 1 : 0) +
       ((state.dailyLogs[today]?.ncpAai?.length || 0) > 0 ? 1 : 0);
 
     if (!activeDates.has(today)) {
@@ -330,10 +368,10 @@ window.StudyStore = (function () {
       todayMinutes,
       streak,
       totalActiveDays: activeDates.size,
-      totalCheckIns: zxDone + ncpDone,
+      totalCheckIns: gxDone + ncpDone,
       totalMinutes,
-      zxDone,
-      zxTotal: zxPlan.length,
+      gxDone,
+      gxTotal: gxPlan.length,
       ncpDone,
       ncpTotal: ncpPlan.length,
       weakItems
@@ -367,7 +405,7 @@ window.StudyStore = (function () {
   function setTodayTimeOverride(minutesOrNull) {
     const today = getTodayStr();
     if (!state.timePrefs) {
-      state.timePrefs = { useCustomDefault: false, weekdayDefault: 70, weekendDefault: 110, dailyOverrides: {} };
+      state.timePrefs = { useCustomDefault: false, weekdayDefault: 75, weekendDefault: 120, dailyOverrides: {} };
     }
     if (minutesOrNull === null || minutesOrNull === undefined) {
       delete state.timePrefs.dailyOverrides[today];
@@ -379,7 +417,7 @@ window.StudyStore = (function () {
 
   function updateDefaultTimePrefs(patch) {
     if (!state.timePrefs) {
-      state.timePrefs = { useCustomDefault: false, weekdayDefault: 70, weekendDefault: 110, dailyOverrides: {} };
+      state.timePrefs = { useCustomDefault: false, weekdayDefault: 75, weekendDefault: 120, dailyOverrides: {} };
     }
     state.timePrefs = { ...state.timePrefs, ...patch };
     save();
@@ -390,7 +428,7 @@ window.StudyStore = (function () {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `双证备考备份-${getTodayStr()}.json`;
+    a.download = `双证备考备份-高项与NCP-${getTodayStr()}.json`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -402,7 +440,11 @@ window.StudyStore = (function () {
     if (!parsed || typeof parsed !== 'object' || !parsed.schedules) {
       throw new Error('备份文件格式无效');
     }
-    state = { ...createDefaultState(), ...parsed };
+    if (parsed.schedules.zhongxiang && !parsed.schedules.gaoxiang) {
+      state = migrateFromLegacy(parsed);
+    } else {
+      state = { ...createDefaultState(), ...parsed };
+    }
     save();
   }
 
